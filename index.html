@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>meland 卡券查询</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root{
+    --primary:#1f7a6d; --primary-d:#155e54; --primary-l:#e6f4f1;
+    --bg:#f3f5f6; --card:#fff; --line:#eceff1; --text:#1f2a2e; --sub:#7c8a8f;
+    --warn:#d97706; --red:#dc2626; --green:#16a34a; --radius:14px;
+  }
+  html,body{ background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px; line-height:1.5; }
+  body{ max-width:640px; margin:0 auto; min-height:100vh; padding-bottom:40px; }
+
+  header{ background:linear-gradient(135deg,var(--primary),#2f9e8e); color:#fff;
+    padding:18px 16px 14px; position:sticky; top:0; z-index:20; box-shadow:0 2px 10px rgba(0,0,0,.08);}
+  header h1{ font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;}
+  header .dot{ width:8px;height:8px;border-radius:50%;background:#bff0e6;box-shadow:0 0 0 4px rgba(255,255,255,.15);}
+  header p{ font-size:12px; opacity:.9; margin-top:3px;}
+
+  .tabs{ display:flex; gap:8px; padding:12px 16px 0; }
+  .tab{ flex:1; padding:11px 0; text-align:center; background:var(--card); border:1px solid var(--line);
+    border-radius:10px; font-size:15px; font-weight:600; color:var(--sub); cursor:pointer; transition:.15s;}
+  .tab.active{ background:var(--primary); color:#fff; border-color:var(--primary); }
+
+  .panel{ display:none; padding:14px 16px 0; }
+  .panel.active{ display:block; }
+
+  .field{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; margin-bottom:12px;}
+  label{ display:block; font-size:13px; font-weight:600; color:var(--sub); margin-bottom:7px;}
+  textarea,input{ width:100%; border:1px solid var(--line); border-radius:10px; padding:12px;
+    font-size:16px; font-family:inherit; background:#fafbfc; color:var(--text); outline:none; }
+  textarea:focus,input:focus{ border-color:var(--primary); background:#fff; }
+  textarea{ resize:vertical; min-height:74px; }
+  .hint{ font-size:12px; color:var(--sub); margin-top:6px;}
+
+  .btn{ width:100%; border:none; border-radius:12px; padding:14px; font-size:16px; font-weight:700;
+    background:var(--primary); color:#fff; cursor:pointer; transition:.15s; }
+  .btn:active{ background:var(--primary-d); }
+  .btn:disabled{ background:#9fc9c2; cursor:not-allowed; }
+  .btn.ghost{ background:#fff; color:var(--primary); border:1px solid var(--primary); margin-top:8px;}
+
+  .status{ display:none; align-items:center; gap:8px; font-size:13px; color:var(--primary-d);
+    background:var(--primary-l); border-radius:10px; padding:10px 12px; margin-bottom:12px; }
+  .status.show{ display:flex; }
+  .spinner{ width:15px;height:15px;border:2px solid rgba(31,122,109,.25);border-top-color:var(--primary);
+    border-radius:50%; animation:spin .8s linear infinite; flex:none;}
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+
+  .summary-bar{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .chip{ background:var(--primary-l); color:var(--primary-d); font-size:12px; font-weight:600;
+    padding:5px 10px; border-radius:20px; }
+
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:13px 14px; margin-bottom:10px; }
+  .card .top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .card .name{ font-size:15px; font-weight:700; flex:1; }
+  .badge{ font-size:12px; font-weight:700; padding:3px 9px; border-radius:20px; white-space:nowrap; }
+  .b-green{ background:#e7f7ee; color:var(--green); }
+  .b-gray{ background:#eef1f2; color:#5b6b70; }
+  .b-orange{ background:#fdf0dd; color:var(--warn); }
+  .b-red{ background:#fdeaea; color:var(--red); }
+
+  .code-row{ display:flex; align-items:center; gap:8px; margin:9px 0 4px; }
+  .code{ font-family:"SF Mono",Consolas,monospace; font-size:14px; font-weight:700;
+    background:#f4f6f7; border:1px solid var(--line); padding:5px 9px; border-radius:8px; word-break:break-all; flex:1;}
+  .copy{ border:1px solid var(--primary); color:var(--primary); background:#fff; font-size:12px;
+    font-weight:700; padding:6px 12px; border-radius:8px; cursor:pointer; white-space:nowrap;}
+  .meta{ font-size:13px; color:var(--sub); margin-top:3px; }
+  .meta b{ color:var(--text); font-weight:600; }
+  .acct-tag{ display:inline-block; font-size:11px; color:#fff; background:#6b7c81; border-radius:6px;
+    padding:2px 7px; margin-right:6px; vertical-align:middle;}
+
+  .empty{ text-align:center; color:var(--sub); padding:46px 20px; font-size:14px; }
+  .empty .big{ font-size:40px; margin-bottom:10px; }
+
+  .result-card{ border-left:4px solid var(--primary); }
+  .result-card.found-unused{ border-left-color:var(--green); }
+  .result-card.found-used{ border-left-color:var(--warn); }
+  .result-card.found-expired{ border-left-color:var(--red); }
+
+  #toast{ position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px);
+    background:rgba(20,28,30,.92); color:#fff; font-size:14px; padding:11px 20px; border-radius:24px;
+    opacity:0; pointer-events:none; transition:.25s; z-index:50; max-width:88%; text-align:center;}
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot"></span>meland 卡券查询</h1>
+  <p>手机随时查 · 数据来自官方小程序</p>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="verify">核销记录</div>
+  <div class="tab" data-tab="code">券码查询</div>
+</div>
+
+<!-- 核销记录 -->
+<section class="panel active" id="panel-verify">
+  <div class="field">
+    <label>账号 userId（可填多个）</label>
+    <textarea id="v_users" placeholder="多个账号用换行或逗号隔开，也可直接粘贴令牌"></textarea>
+    <div class="hint">例：910211，多个号会自动合并、按核销时间排序</div>
+  </div>
+  <button class="btn" id="v_btn">查询核销记录</button>
+  <div class="status" id="v_status"><span class="spinner"></span><span id="v_status_txt">准备中…</span></div>
+  <div id="v_result"></div>
+</section>
+
+<!-- 券码查询 -->
+<section class="panel" id="panel-code">
+  <div class="field">
+    <label>账号 userId（可填多个）</label>
+    <textarea id="c_users" placeholder="多个账号用换行或逗号隔开，也可直接粘贴令牌" style="min-height:60px"></textarea>
+  </div>
+  <div class="field">
+    <label>要查的券码</label>
+    <input id="c_code" placeholder="粘贴或输入券码，如 104VXV4WMSZ1K" autocapitalize="characters">
+  </div>
+  <button class="btn" id="c_btn">查询券码状态</button>
+  <div class="status" id="c_status"><span class="spinner"></span><span id="c_status_txt">准备中…</span></div>
+  <div id="c_result"></div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+const API = "https://pos.melands.cn/order/business/apiSosMemberAsset/queryAssetsByCategory";
+const CATEGORIES = ["single_ticket","multi_ticket","times_card","period_card","voucher","coupon"];
+const PAGE_SIZE = 100;
+const TABS = { unused:"待使用", used:"已使用", expired:"已过期" };
+
+/* ---------- 工具 ---------- */
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2200);
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function parseJwtUserId(token){
+  try{
+    const b64=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    const json=JSON.parse(decodeURIComponent(escape(atob(b64))));
+    const id=(json.data&&json.data.id)||json.id;
+    return id?String(id):"";
+  }catch(e){ return ""; }
+}
+/* 解析输入：纯数字直接用，eyJ令牌解析出userId，去重保序 */
+function parseAccounts(raw){
+  const out=[]; const seen=new Set();
+  const tokens=raw.split(/[\s,，;；]+/).filter(Boolean);
+  for(let tk of tokens){
+    let uid="";
+    if(/^\d{3,12}$/.test(tk)) uid=tk;
+    else if(tk.includes("eyJ")) uid=parseJwtUserId(tk);
+    if(uid && !seen.has(uid)){ seen.add(uid); out.push(uid); }
+  }
+  return out;
+}
+
+/* ---------- 网络 ---------- */
+async function postPage(userId,category,tab,pageNo){
+  const body={userId,category,assetScope:"all",tab,pageNo,pageSize:PAGE_SIZE,brandId:"meland"};
+  let lastErr;
+  for(let attempt=0; attempt<3; attempt++){
+    const ctrl=new AbortController();
+    const tm=setTimeout(()=>ctrl.abort(),25000);
+    try{
+      const res=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify(body),signal:ctrl.signal});
+      clearTimeout(tm);
+      const data=await res.json();
+      if(data.errorCode==="0" && data.result) return data.result;
+      lastErr=new Error(data.errorMessage||"接口返回异常");
+    }catch(e){ clearTimeout(tm); lastErr=e; }
+    await sleep(600*(attempt+1));
+  }
+  throw lastErr;
+}
+/* 拉取某账号某分类某状态全部记录，带进度 */
+async function fetchAll(userId,category,tab,onPage){
+  const all=[]; let pageNo=1;
+  while(true){
+    const r=await postPage(userId,category,tab,pageNo);
+    const list=r.list||[];
+    all.push(...list);
+    if(onPage) onPage(all.length);
+    if(!r.hasMore||list.length===0) break;
+    pageNo++;
+  }
+  return all;
+}
+
+/* ---------- 字段映射 ---------- */
+function getKV(arr,key){ const f=(arr||[]).find(x=>x.k===key); return f?f.v:""; }
+function mapItem(item,account){
+  return {
+    account,
+    name:item.name||"未命名",
+    cardNo:item.assetId||"",
+    status:item.statusText||"",
+    tab:item.tab||"",
+    expire:(item.endDate||"").slice(0,10),
+    verifyTime:getKV(item.fields,"核销时间"),
+    validPeriod:getKV(item.fields,"有效期至"),
+    verifyStore:getKV(item.stores,"核销门店"),
+    buyStore:getKV(item.stores,"购买门店")||(item.detail&&item.detail.buyStore)||"",
+    buyTime:item.detail&&item.detail.buyTime?item.detail.buyTime.slice(0,10):""
+  };
+}
+
+/* ---------- 复制 ---------- */
+function copyText(text){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>toast("已复制："+text)).catch(()=>fallbackCopy(text));
+  }else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); toast("已复制："+text); }catch(e){ toast("复制失败，请手动选择"); }
+  document.body.removeChild(ta);
+}
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('copy')) copyText(e.target.dataset.code);
+});
+
+/* ---------- Tab 切换 ---------- */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('panel-'+t.dataset.tab).classList.add('active');
+  });
+});
+
+/* ---------- 功能1：核销记录 ---------- */
+const vBtn=document.getElementById('v_btn');
+vBtn.addEventListener('click',async()=>{
+  const accounts=parseAccounts(document.getElementById('v_users').value);
+  const box=document.getElementById('v_result');
+  const status=document.getElementById('v_status');
+  const sTxt=document.getElementById('v_status_txt');
+  if(!accounts.length){ toast("请先填写有效的 userId 或令牌"); return; }
+  vBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
+  const records=[];
+  try{
+    for(let ai=0;ai<accounts.length;ai++){
+      const uid=accounts[ai];
+      for(const cat of CATEGORIES){
+        sTxt.textContent=`账号 ${uid}（${ai+1}/${accounts.length}）· 正在拉取 ${cat} 核销记录…`;
+        const list=await fetchAll(uid,cat,"used",n=>{
+          sTxt.textContent=`账号 ${uid} · ${cat} 已获取 ${n} 条…`;
+        });
+        list.forEach(it=>records.push(mapItem(it,uid)));
+      }
+      if(ai<accounts.length-1) await sleep(300);
+    }
+    records.sort((a,b)=> (b.verifyTime||"").localeCompare(a.verifyTime||""));
+    renderVerify(records,box);
+  }catch(e){
+    box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
+  }finally{
+    status.classList.remove('show'); vBtn.disabled=false;
+  }
+});
+function renderVerify(records,box){
+  if(!records.length){ box.innerHTML=`<div class="empty"><div class="big">📭</div>没有核销记录</div>`; return; }
+  const acctN=new Set(records.map(r=>r.account)).size;
+  let html=`<div class="summary-bar"><span class="chip">共 ${records.length} 条核销</span><span class="chip">${acctN} 个账号</span></div>`;
+  html+=records.map(r=>`
+    <div class="card">
+      <div class="top">
+        <div class="name"><span class="acct-tag">${esc(r.account)}</span>${esc(r.name)}</div>
+        <span class="badge b-orange">${esc(r.status||"已使用")}</span>
+      </div>
+      <div class="code-row"><span class="code">${esc(r.cardNo)}</span><button class="copy" data-code="${esc(r.cardNo)}">复制</button></div>
+      <div class="meta">核销时间：<b>${esc(r.verifyTime||"—")}</b></div>
+      <div class="meta">核销门店：<b>${esc(r.verifyStore||"—")}</b></div>
+      <div class="meta">购买门店：<b>${esc(r.buyStore||"—")}</b></div>
+      <div class="meta">有效期至：<b>${esc(r.expire||"—")}</b></div>
+    </div>`).join("");
+  box.innerHTML=html;
+}
+
+/* ---------- 功能2：券码查询 ---------- */
+const cBtn=document.getElementById('c_btn');
+cBtn.addEventListener('click',async()=>{
+  const accounts=parseAccounts(document.getElementById('c_users').value);
+  const target=document.getElementById('c_code').value.trim().toUpperCase();
+  const box=document.getElementById('c_result');
+  const status=document.getElementById('c_status');
+  const sTxt=document.getElementById('c_status_txt');
+  if(!accounts.length){ toast("请先填写有效的 userId 或令牌"); return; }
+  if(!target){ toast("请输入要查的券码"); return; }
+  cBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
+  let found=null;
+  try{
+    outer:
+    for(let ai=0;ai<accounts.length;ai++){
+      const uid=accounts[ai];
+      for(const cat of CATEGORIES){
+        for(const tab of Object.keys(TABS)){
+          sTxt.textContent=`账号 ${uid}（${ai+1}/${accounts.length}）· ${TABS[tab]}中查找…`;
+          let pageNo=1;
+          while(true){
+            const r=await postPage(uid,cat,tab,pageNo);
+            const list=r.list||[];
+            const hit=list.find(x=>(x.assetId||"").toUpperCase()===target);
+            if(hit){ found=mapItem(hit,uid); break outer; }
+            if(!r.hasMore||list.length===0) break;
+            pageNo++;
+          }
+        }
+      }
+      if(ai<accounts.length-1) await sleep(300);
+    }
+    renderCodeResult(found,target,box);
+  }catch(e){
+    box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
+  }finally{
+    status.classList.remove('show'); cBtn.disabled=false;
+  }
+});
+function renderCodeResult(r,target,box){
+  if(!r){
+    box.innerHTML=`<div class="empty"><div class="big">🔍</div>所填账号下没找到券码<br><b style="color:var(--text)">${esc(target)}</b><br>
+      <span style="font-size:12px">待使用/已使用/已过期里都没有，可能券码有误或已结束</span></div>`;
+    return;
+  }
+  const cls=r.tab==="unused"?"found-unused":r.tab==="used"?"found-used":"found-expired";
+  const badgeCls=r.tab==="unused"?"b-green":r.tab==="used"?"b-orange":"b-red";
+  const verdict=r.tab==="unused"?"✅ 当前可使用":r.tab==="used"?"🕓 已核销使用":"⌛ 已过期";
+  let extra="";
+  if(r.tab==="used"){
+    extra=`<div class="meta">核销时间：<b>${esc(r.verifyTime||"—")}</b></div>
+           <div class="meta">核销门店：<b>${esc(r.verifyStore||"—")}</b></div>`;
+  }
+  box.innerHTML=`
+    <div class="card result-card ${cls}">
+      <div class="top"><div class="name">${esc(verdict)}</div><span class="badge ${badgeCls}">${esc(r.status)}</span></div>
+      <div class="meta" style="margin-top:8px"><span class="acct-tag">${esc(r.account)}</span>${esc(r.name)}</div>
+      <div class="code-row"><span class="code">${esc(r.cardNo)}</span><button class="copy" data-code="${esc(r.cardNo)}">复制</button></div>
+      ${extra}
+      <div class="meta">购买门店：<b>${esc(r.buyStore||"—")}</b></div>
+      <div class="meta">有效期至：<b>${esc(r.expire||"—")}</b></div>
+    </div>`;
+}
+</script>
+</body>
+</html>
