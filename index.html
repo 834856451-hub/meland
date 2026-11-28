@@ -438,6 +438,7 @@ function renderExpired(records,box){
     return;
   }
   const acctN=new Set(records.map(r=>r.account)).size;
+  records.sort((a,b)=>(b.expire||"").localeCompare(a.expire||""));
   let html=`<div class="summary-bar">
     <span class="chip">过期券共 ${records.length} 张</span>
     <span class="chip">${acctN} 个账号</span></div>`;
