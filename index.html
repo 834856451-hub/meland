@@ -131,6 +131,7 @@
     <div class="hint">完整码精确查，输入部分码模糊匹配，多个用换行或逗号隔开</div>
   </div>
   <button class="btn" id="c_btn">查询券码状态</button>
+  <button class="btn ghost" id="c_exp_btn">查看全部过期券</button>
   <div class="status" id="c_status"><span class="spinner"></span><span id="c_status_txt">准备中…</span></div>
   <div id="c_result"></div>
 </section>
@@ -338,6 +339,32 @@ cBtn.addEventListener('click',async()=>{
     status.classList.remove('show'); cBtn.disabled=false;
   }
 });
+/* 查看全部过期券 */
+const cExpBtn=document.getElementById('c_exp_btn');
+cExpBtn.addEventListener('click',async()=>{
+  const accounts=parseAccounts(document.getElementById('c_users').value);
+  const box=document.getElementById('c_result');
+  const status=document.getElementById('c_status');
+  const sTxt=document.getElementById('c_status_txt');
+  if(!accounts.length){ toast("请先填写账号"); return; }
+  cBtn.disabled=true; cExpBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
+  const exp=[];
+  try{
+    for(let ai=0;ai<accounts.length;ai++){
+      const uid=accounts[ai];
+      for(const cat of CATEGORIES){
+        sTxt.textContent=`账号 ${uid}（${ai+1}/${accounts.length}）· 正在拉取过期券…`;
+        const list=await fetchAll(uid,cat,"expired");
+        list.forEach(it=>exp.push(mapItem(it,uid)));
+      }
+    }
+    renderExpired(exp,box);
+  }catch(e){
+    box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
+  }finally{
+    status.classList.remove('show'); cBtn.disabled=false; cExpBtn.disabled=false;
+  }
+});
 /* 精确优先；精确不到则按“包含”做模糊匹配 */
 function matchQuery(q,index){
   if(index.has(q)) return {q,type:"exact",items:[index.get(q)]};
@@ -404,6 +431,18 @@ function codeCard(r,target){
       <div class="meta">购买门店：<b>${esc(r.buyStore||"—")}</b></div>
       <div class="meta">有效期至：<b>${esc(r.expire||"—")}</b></div>
     </div>`;
+}
+function renderExpired(records,box){
+  if(!records.length){
+    box.innerHTML=`<div class="empty"><div class="big">📭</div>这些账号下没有过期券</div>`;
+    return;
+  }
+  const acctN=new Set(records.map(r=>r.account)).size;
+  let html=`<div class="summary-bar">
+    <span class="chip">过期券共 ${records.length} 张</span>
+    <span class="chip">${acctN} 个账号</span></div>`;
+  records.forEach(r=>{ html+=codeCard(r,r.cardNo); });
+  box.innerHTML=html;
 }
 </script>
 </body>
