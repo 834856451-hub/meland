@@ -149,7 +149,15 @@ function toast(msg){
   const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2200);
 }
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"":'&#39;'}[m])); }
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,function(m){
+    if(m==="&") return "&amp;";
+    if(m==="<") return "&lt;";
+    if(m===">") return "&gt;";
+    if(m==='"') return "&quot;";
+    return "&#39;";
+  });
+}
 function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
 function parseJwtUserId(token){
