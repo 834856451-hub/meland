@@ -95,6 +95,27 @@
     background:rgba(20,28,30,.92); color:#fff; font-size:14px; padding:11px 20px; border-radius:24px;
     opacity:0; pointer-events:none; transition:.25s; z-index:50; max-width:88%; text-align:center;}
   #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* Me点 */
+  .me-balance{ background:linear-gradient(135deg,#2f9e8e,var(--primary));
+    color:#fff; border-radius:var(--radius); padding:18px 18px 16px; margin-bottom:12px;
+    box-shadow:0 4px 14px rgba(31,122,109,.25); }
+  .me-balance .lab{ font-size:13px; opacity:.9; }
+  .me-balance .big{ font-size:42px; font-weight:800; line-height:1.1; margin:2px 0 2px; }
+  .me-balance .big small{ font-size:16px; font-weight:600; opacity:.9; margin-left:3px; }
+  .me-balance .sub{ font-size:12px; opacity:.92; }
+  .me-balance.multi{ margin-top:14px; }
+  .me-acct-head{ font-size:13px; font-weight:700; color:var(--primary-d);
+    margin:6px 0 8px; display:flex; align-items:center; gap:7px; }
+  .me-acct-head .acct-tag{ margin-right:0; }
+  .me-batch{ background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; margin-bottom:9px; }
+  .me-batch .row1{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .me-batch .bid{ font-family:"SF Mono",Consolas,monospace; font-size:13px; font-weight:700;
+    color:var(--text); word-break:break-all; flex:1; }
+  .me-batch .pts{ font-size:17px; font-weight:800; color:var(--primary); white-space:nowrap; }
+  .me-batch .pts small{ font-size:12px; font-weight:600; color:var(--sub); }
+  .me-batch .meta{ font-size:12.5px; color:var(--sub); margin-top:4px; }
 </style>
 </head>
 <body>
@@ -106,6 +127,7 @@
 <div class="tabs">
   <div class="tab active" data-tab="verify">核销记录</div>
   <div class="tab" data-tab="code">券码查询</div>
+  <div class="tab" data-tab="me">Me点</div>
 </div>
 
 <!-- 核销记录 -->
@@ -136,6 +158,17 @@
   <div id="c_result"></div>
 </section>
 
+<!-- Me点查询 -->
+<section class="panel" id="panel-me">
+  <div class="field">
+    <label>账号（可填多个）</label>
+    <textarea id="m_users" placeholder="多个账号用换行或逗号隔开，也可直接粘贴令牌" style="min-height:60px"></textarea>
+  </div>
+  <button class="btn" id="m_btn">查询 Me 点</button>
+  <div class="status" id="m_status"><span class="spinner"></span><span id="m_status_txt">准备中…</span></div>
+  <div id="m_result"></div>
+</section>
+
 <div id="toast"></div>
 
 <script>
@@ -146,8 +179,8 @@ const TABS = { unused:"待使用", used:"已使用", expired:"已过期" };
 
 /* ---------- 工具 ---------- */
 function toast(msg){
-  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
-  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2200);
+  const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove("show"),2200);
 }
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g,function(m){
@@ -239,34 +272,34 @@ function copyText(text){
   }else fallbackCopy(text);
 }
 function fallbackCopy(text){
-  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed';ta.style.opacity='0';
+  const ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed";ta.style.opacity="0";
   document.body.appendChild(ta); ta.select();
-  try{ document.execCommand('copy'); toast("已复制："+text); }catch(e){ toast("复制失败，请手动选择"); }
+  try{ document.execCommand("copy"); toast("已复制："+text); }catch(e){ toast("复制失败，请手动选择"); }
   document.body.removeChild(ta);
 }
-document.addEventListener('click',e=>{
-  if(e.target.classList.contains('copy')) copyText(e.target.dataset.code);
+document.addEventListener("click",e=>{
+  if(e.target.classList.contains("copy")) copyText(e.target.dataset.code);
 });
 
 /* ---------- Tab 切换 ---------- */
-document.querySelectorAll('.tab').forEach(t=>{
-  t.addEventListener('click',()=>{
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
-    t.classList.add('active');
-    document.getElementById('panel-'+t.dataset.tab).classList.add('active');
+document.querySelectorAll(".tab").forEach(t=>{
+  t.addEventListener("click",()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById("panel-"+t.dataset.tab).classList.add("active");
   });
 });
 
 /* ---------- 功能1：核销记录 ---------- */
-const vBtn=document.getElementById('v_btn');
-vBtn.addEventListener('click',async()=>{
-  const accounts=parseAccounts(document.getElementById('v_users').value);
-  const box=document.getElementById('v_result');
-  const status=document.getElementById('v_status');
-  const sTxt=document.getElementById('v_status_txt');
+const vBtn=document.getElementById("v_btn");
+vBtn.addEventListener("click",async()=>{
+  const accounts=parseAccounts(document.getElementById("v_users").value);
+  const box=document.getElementById("v_result");
+  const status=document.getElementById("v_status");
+  const sTxt=document.getElementById("v_status_txt");
   if(!accounts.length){ toast("请先填写有效的 userId 或令牌"); return; }
-  vBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
+  vBtn.disabled=true; status.classList.add("show"); box.innerHTML="";
   const records=[];
   try{
     for(let ai=0;ai<accounts.length;ai++){
@@ -285,7 +318,7 @@ vBtn.addEventListener('click',async()=>{
   }catch(e){
     box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
   }finally{
-    status.classList.remove('show'); vBtn.disabled=false;
+    status.classList.remove("show"); vBtn.disabled=false;
   }
 });
 function renderVerify(records,box){
@@ -309,21 +342,21 @@ function renderVerify(records,box){
 }
 
 /* ---------- 功能2：券码查询（支持单个/多个） ---------- */
-const cBtn=document.getElementById('c_btn');
-cBtn.addEventListener('click',async()=>{
-  const accounts=parseAccounts(document.getElementById('c_users').value);
-  const raw=document.getElementById('c_code').value;
+const cBtn=document.getElementById("c_btn");
+cBtn.addEventListener("click",async()=>{
+  const accounts=parseAccounts(document.getElementById("c_users").value);
+  const raw=document.getElementById("c_code").value;
   const targets=[]; const seenC=new Set();
   for(let c of raw.split(/[\s,，;；]+/).filter(Boolean)){
     const k=c.toUpperCase();
     if(!seenC.has(k)){ seenC.add(k); targets.push(k); }
   }
-  const box=document.getElementById('c_result');
-  const status=document.getElementById('c_status');
-  const sTxt=document.getElementById('c_status_txt');
+  const box=document.getElementById("c_result");
+  const status=document.getElementById("c_status");
+  const sTxt=document.getElementById("c_status_txt");
   if(!accounts.length){ toast("请先填写有效的 userId 或令牌"); return; }
   if(!targets.length){ toast("请输入要查的券码"); return; }
-  cBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
+  cBtn.disabled=true; status.classList.add("show"); box.innerHTML="";
   const index=new Map();
   try{
     for(let ai=0;ai<accounts.length;ai++){
@@ -344,18 +377,18 @@ cBtn.addEventListener('click',async()=>{
   }catch(e){
     box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
   }finally{
-    status.classList.remove('show'); cBtn.disabled=false;
+    status.classList.remove("show"); cBtn.disabled=false;
   }
 });
 /* 查看全部过期券 */
-const cExpBtn=document.getElementById('c_exp_btn');
-cExpBtn.addEventListener('click',async()=>{
-  const accounts=parseAccounts(document.getElementById('c_users').value);
-  const box=document.getElementById('c_result');
-  const status=document.getElementById('c_status');
-  const sTxt=document.getElementById('c_status_txt');
+const cExpBtn=document.getElementById("c_exp_btn");
+cExpBtn.addEventListener("click",async()=>{
+  const accounts=parseAccounts(document.getElementById("c_users").value);
+  const box=document.getElementById("c_result");
+  const status=document.getElementById("c_status");
+  const sTxt=document.getElementById("c_status_txt");
   if(!accounts.length){ toast("请先填写账号"); return; }
-  cBtn.disabled=true; cExpBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
+  cBtn.disabled=true; cExpBtn.disabled=true; status.classList.add("show"); box.innerHTML="";
   const exp=[];
   try{
     for(let ai=0;ai<accounts.length;ai++){
@@ -370,7 +403,7 @@ cExpBtn.addEventListener('click',async()=>{
   }catch(e){
     box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
   }finally{
-    status.classList.remove('show'); cBtn.disabled=false; cExpBtn.disabled=false;
+    status.classList.remove("show"); cBtn.disabled=false; cExpBtn.disabled=false;
   }
 });
 /* 精确优先；精确不到则按“包含”做模糊匹配 */
@@ -451,6 +484,96 @@ function renderExpired(records,box){
     <span class="chip">过期券共 ${records.length} 张</span>
     <span class="chip">${acctN} 个账号</span></div>`;
   records.forEach(r=>{ html+=codeCard(r,r.cardNo); });
+  box.innerHTML=html;
+}
+
+/* ---------- 功能3：Me点查询 ---------- */
+function mapMePoint(it, account){
+  const sf=(it.stores||[]).find(x=>x.k==="购买门店");
+  return {
+    account,
+    batchId: it.assetId || "",
+    points: it.endAssetsAmount || 0,
+    expire: (it.endDate||"").slice(0,10),
+    buyTime: (it.detail&&it.detail.buyTime)?it.detail.buyTime.slice(0,10):(it.beginDate||"").slice(0,10),
+    buyStore: (sf?sf.v:"")||((it.detail&&it.detail.buyStore)||"")
+  };
+}
+function formatPts(n){
+  return Number(n||0).toLocaleString("zh-CN",{maximumFractionDigits:2});
+}
+const mBtn=document.getElementById("m_btn");
+mBtn.addEventListener("click",async()=>{
+  const accounts=parseAccounts(document.getElementById("m_users").value);
+  const box=document.getElementById("m_result");
+  const status=document.getElementById("m_status");
+  const sTxt=document.getElementById("m_status_txt");
+  if(!accounts.length){ toast("请先填写有效的 userId 或令牌"); return; }
+  mBtn.disabled=true; status.classList.add("show"); box.innerHTML="";
+  const data=[];
+  try{
+    for(let ai=0;ai<accounts.length;ai++){
+      const uid=accounts[ai];
+      sTxt.textContent=`账号 ${uid}（${ai+1}/${accounts.length}）· 正在拉取 Me点…`;
+      const unusedList=await fetchAll(uid,"me_point","unused");
+      const batches=unusedList.map(it=>mapMePoint(it,uid));
+      const other={using:0,expired:0,cancelled:0};
+      for(const t of ["using","expired","cancelled"]){
+        const l=await fetchAll(uid,"me_point",t);
+        other[t]=l.length;
+      }
+      const totalPoints=batches.reduce((s,b)=>s+(Number(b.points)||0),0);
+      data.push({uid,batches,totalPoints,other});
+    }
+    renderMe(data,box);
+  }catch(e){
+    box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
+  }finally{
+    status.classList.remove("show"); mBtn.disabled=false;
+  }
+});
+function meBalanceCard(total,count,other){
+  const extra=[];
+  if(other.using) extra.push(`使用中 ${other.using}`);
+  if(other.expired) extra.push(`已过期 ${other.expired}`);
+  if(other.cancelled) extra.push(`已取消 ${other.cancelled}`);
+  const sub=extra.length?extra.join(" · "):`共 ${count} 个批次`;
+  return `<div class="me-balance"><div class="lab">Me点余额</div>
+    <div class="big">${formatPts(total)}<small>点</small></div>
+    <div class="sub">${esc(sub)}</div></div>`;
+}
+function meBatchCard(b){
+  return `<div class="me-batch">
+    <div class="row1">
+      <span class="bid">${esc(b.batchId)}</span>
+      <span class="pts">${formatPts(b.points)}<small> 点</small></span>
+    </div>
+    <div class="meta">有效期至：${esc(b.expire||"—")}　·　购于 ${esc(b.buyTime||"—")}</div>
+    <div class="meta">购买门店：${esc(buyStoreSafe(b))}</div>
+  </div>`;
+}
+function buyStoreSafe(b){ return b.buyStore||"—"; }
+function renderMe(data,box){
+  const hasAny=data.some(d=>d.batches.length>0);
+  if(!hasAny){
+    box.innerHTML=`<div class="empty"><div class="big">📭</div>这些账号下没有可用 Me点</div>`;
+    return;
+  }
+  let html="";
+  if(data.length===1){
+    const d=data[0];
+    html+=meBalanceCard(d.totalPoints,d.batches.length,d.other);
+    html+=d.batches.map(b=>meBatchCard(b)).join("");
+  }else{
+    const grand=data.reduce((s,d)=>s+d.totalPoints,0);
+    html+=`<div class="me-balance"><div class="lab">全部账号 Me点总额</div>
+      <div class="big">${formatPts(grand)}<small>点</small></div>
+      <div class="sub">共 ${data.length} 个账号</div></div>`;
+    for(const d of data){
+      html+=`<div class="me-acct-head"><span class="acct-tag">${esc(d.uid)}</span>可用 ${formatPts(d.totalPoints)} 点 · ${d.batches.length} 个批次</div>`;
+      html+=d.batches.map(b=>meBatchCard(b)).join("");
+    }
+  }
   box.innerHTML=html;
 }
 </script>
