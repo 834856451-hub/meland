@@ -83,6 +83,14 @@
   .result-card.found-used{ border-left-color:var(--warn); }
   .result-card.found-expired{ border-left-color:var(--red); }
 
+  .query-head{ font-size:13px; font-weight:700; color:var(--primary-d); margin:16px 0 8px;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .query-head .q{ font-family:"SF Mono",Consolas,monospace; background:#f4f6f7; border:1px solid var(--line);
+    padding:3px 8px; border-radius:7px; font-weight:700;}
+  .query-head .kind{ font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px;
+    background:var(--primary-l); color:var(--primary-d);}
+  .query-head .kind.miss{ background:#eef1f2; color:#5b6b70;}
+
   #toast{ position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px);
     background:rgba(20,28,30,.92); color:#fff; font-size:14px; padding:11px 20px; border-radius:24px;
     opacity:0; pointer-events:none; transition:.25s; z-index:50; max-width:88%; text-align:center;}
@@ -119,8 +127,9 @@
     <textarea id="c_users" placeholder="多个账号用换行或逗号隔开，也可直接粘贴令牌" style="min-height:60px"></textarea>
   </div>
   <div class="field">
-    <label>要查的券码</label>
-    <input id="c_code" placeholder="粘贴或输入券码，如 104VXV4WMSZ1K" autocapitalize="characters">
+    <label>要查的券码（可填多个）</label>
+    <textarea id="c_code" placeholder="一个或多个券码，多个用换行或逗号隔开" style="min-height:74px" autocapitalize="characters"></textarea>
+    <div class="hint">完整码精确查，输入部分码模糊匹配，多个用换行或逗号隔开</div>
   </div>
   <button class="btn" id="c_btn">查询券码状态</button>
   <div class="status" id="c_status"><span class="spinner"></span><span id="c_status_txt">准备中…</span></div>
@@ -140,7 +149,7 @@ function toast(msg){
   const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2200);
 }
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"":'&#39;'}[m])); }
 function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
 function parseJwtUserId(token){
@@ -274,11 +283,12 @@ vBtn.addEventListener('click',async()=>{
 function renderVerify(records,box){
   if(!records.length){ box.innerHTML=`<div class="empty"><div class="big">📭</div>没有核销记录</div>`; return; }
   const acctN=new Set(records.map(r=>r.account)).size;
+  const showTag=acctN>1;
   let html=`<div class="summary-bar"><span class="chip">共 ${records.length} 条核销</span><span class="chip">${acctN} 个账号</span></div>`;
   html+=records.map(r=>`
     <div class="card">
       <div class="top">
-        <div class="name"><span class="acct-tag">${esc(r.account)}</span>${esc(r.name)}</div>
+        <div class="name">${showTag?`<span class="acct-tag">${esc(r.account)}</span>`:""}${esc(r.name)}</div>
         <span class="badge b-orange">${esc(r.status||"已使用")}</span>
       </div>
       <div class="code-row"><span class="code">${esc(r.cardNo)}</span><button class="copy" data-code="${esc(r.cardNo)}">复制</button></div>
@@ -290,50 +300,93 @@ function renderVerify(records,box){
   box.innerHTML=html;
 }
 
-/* ---------- 功能2：券码查询 ---------- */
+/* ---------- 功能2：券码查询（支持单个/多个） ---------- */
 const cBtn=document.getElementById('c_btn');
 cBtn.addEventListener('click',async()=>{
   const accounts=parseAccounts(document.getElementById('c_users').value);
-  const target=document.getElementById('c_code').value.trim().toUpperCase();
+  const raw=document.getElementById('c_code').value;
+  const targets=[]; const seenC=new Set();
+  for(let c of raw.split(/[\s,，;；]+/).filter(Boolean)){
+    const k=c.toUpperCase();
+    if(!seenC.has(k)){ seenC.add(k); targets.push(k); }
+  }
   const box=document.getElementById('c_result');
   const status=document.getElementById('c_status');
   const sTxt=document.getElementById('c_status_txt');
   if(!accounts.length){ toast("请先填写有效的 userId 或令牌"); return; }
-  if(!target){ toast("请输入要查的券码"); return; }
+  if(!targets.length){ toast("请输入要查的券码"); return; }
   cBtn.disabled=true; status.classList.add('show'); box.innerHTML="";
-  let found=null;
+  const index=new Map();
   try{
-    outer:
     for(let ai=0;ai<accounts.length;ai++){
       const uid=accounts[ai];
       for(const cat of CATEGORIES){
         for(const tab of Object.keys(TABS)){
           sTxt.textContent=`账号 ${uid}（${ai+1}/${accounts.length}）· ${TABS[tab]}中查找…`;
-          let pageNo=1;
-          while(true){
-            const r=await postPage(uid,cat,tab,pageNo);
-            const list=r.list||[];
-            const hit=list.find(x=>(x.assetId||"").toUpperCase()===target);
-            if(hit){ found=mapItem(hit,uid); break outer; }
-            if(!r.hasMore||list.length===0) break;
-            pageNo++;
+          const list=await fetchAll(uid,cat,tab);
+          for(const it of list){
+            const key=(it.assetId||"").toUpperCase();
+            if(key && !index.has(key)) index.set(key,mapItem(it,uid));
           }
         }
       }
       if(ai<accounts.length-1) await sleep(300);
     }
-    renderCodeResult(found,target,box);
+    renderCodeResults(targets.map(t=>matchQuery(t,index)),box);
   }catch(e){
     box.innerHTML=`<div class="empty"><div class="big">⚠️</div>查询中断：${esc(e.message||e)}<br>可稍后重试</div>`;
   }finally{
     status.classList.remove('show'); cBtn.disabled=false;
   }
 });
-function renderCodeResult(r,target,box){
+/* 精确优先；精确不到则按“包含”做模糊匹配 */
+function matchQuery(q,index){
+  if(index.has(q)) return {q,type:"exact",items:[index.get(q)]};
+  const hits=[];
+  for(const [key,item] of index){
+    if(key.includes(q)) hits.push(item);
+  }
+  return {q,type:hits.length?"fuzzy":"none",items:hits};
+}
+function renderCodeResults(groups,box){
+  const cnt={unused:0,used:0,expired:0,missing:0};
+  let cards=0;
+  groups.forEach(g=>{
+    if(!g.items.length) cnt.missing++;
+    else g.items.forEach(it=>{
+      cards++;
+      if(it.tab==="unused") cnt.unused++;
+      else if(it.tab==="used") cnt.used++;
+      else cnt.expired++;
+    });
+  });
+  let html=`<div class="summary-bar">
+    <span class="chip">查询词 ${groups.length} 个</span>
+    <span class="chip">命中 ${cards} 张</span>
+    <span class="chip" style="background:#e7f7ee;color:var(--green)">可使用 ${cnt.unused}</span>
+    <span class="chip" style="background:#fdf0dd;color:var(--warn)">已核销 ${cnt.used}</span>
+    <span class="chip" style="background:#fdeaea;color:var(--red)">已过期 ${cnt.expired}</span>
+    ${cnt.missing?`<span class="chip" style="background:#eef1f2;color:#5b6b70">未找到 ${cnt.missing}</span>`:""}
+  </div>`;
+  groups.forEach(g=>{
+    if(!g.items.length){
+      html+=`<div class="query-head"><span class="q">${esc(g.q)}</span><span class="kind miss">未找到</span></div>`;
+      html+=codeCard(null,g.q);
+    }else{
+      const kind=g.type==="exact"?"精确命中":`模糊匹配 ${g.items.length} 条`;
+      html+=`<div class="query-head"><span class="q">${esc(g.q)}</span><span class="kind">${esc(kind)}</span></div>`;
+      g.items.forEach(it=>{ html+=codeCard(it,it.cardNo); });
+    }
+  });
+  box.innerHTML=html;
+}
+function codeCard(r,target){
   if(!r){
-    box.innerHTML=`<div class="empty"><div class="big">🔍</div>所填账号下没找到券码<br><b style="color:var(--text)">${esc(target)}</b><br>
-      <span style="font-size:12px">待使用/已使用/已过期里都没有，可能券码有误或已结束</span></div>`;
-    return;
+    return `<div class="card result-card" style="border-left-color:#b6c2c6">
+      <div class="top"><div class="name">🔍 未找到该券码</div><span class="badge b-gray">无记录</span></div>
+      <div class="code-row"><span class="code">${esc(target)}</span><button class="copy" data-code="${esc(target)}">复制</button></div>
+      <div class="meta">待使用/已使用/已过期里都没有，可能券码有误或已结束</div>
+    </div>`;
   }
   const cls=r.tab==="unused"?"found-unused":r.tab==="used"?"found-used":"found-expired";
   const badgeCls=r.tab==="unused"?"b-green":r.tab==="used"?"b-orange":"b-red";
@@ -343,7 +396,7 @@ function renderCodeResult(r,target,box){
     extra=`<div class="meta">核销时间：<b>${esc(r.verifyTime||"—")}</b></div>
            <div class="meta">核销门店：<b>${esc(r.verifyStore||"—")}</b></div>`;
   }
-  box.innerHTML=`
+  return `
     <div class="card result-card ${cls}">
       <div class="top"><div class="name">${esc(verdict)}</div><span class="badge ${badgeCls}">${esc(r.status)}</span></div>
       <div class="meta" style="margin-top:8px"><span class="acct-tag">${esc(r.account)}</span>${esc(r.name)}</div>
