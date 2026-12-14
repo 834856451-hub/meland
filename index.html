@@ -96,6 +96,9 @@
     opacity:0; pointer-events:none; transition:.25s; z-index:50; max-width:88%; text-align:center;}
   #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
 
+  /* 核销时间整行标红 */
+  .meta.time-hot,.meta.time-hot b{ color:var(--red); }
+
   /* Me点 */
   .me-balance{ background:linear-gradient(135deg,#2f9e8e,var(--primary));
     color:#fff; border-radius:var(--radius); padding:18px 18px 16px; margin-bottom:12px;
@@ -333,7 +336,7 @@ function renderVerify(records,box){
         <span class="badge b-orange">${esc(r.status||"已使用")}</span>
       </div>
       <div class="code-row"><span class="code">${esc(r.cardNo)}</span><button class="copy" data-code="${esc(r.cardNo)}">复制</button></div>
-      <div class="meta">核销时间：<b>${esc(r.verifyTime||"—")}</b></div>
+      <div class="meta time-hot">核销时间：<b>${esc(r.verifyTime||"—")}</b></div>
       <div class="meta">核销门店：<b>${esc(r.verifyStore||"—")}</b></div>
       <div class="meta">有效期至：<b>${esc(r.expire||"—")}</b></div>
     </div>`).join("");
