@@ -187,7 +187,7 @@ function esc(s){
     if(m==="&") return "&amp;";
     if(m==="<") return "&lt;";
     if(m===">") return "&gt;";
-    if(m==='"') return "&quot;";
+    if(m=='"') return "&quot;";
     return "&#39;";
   });
 }
@@ -335,7 +335,6 @@ function renderVerify(records,box){
       <div class="code-row"><span class="code">${esc(r.cardNo)}</span><button class="copy" data-code="${esc(r.cardNo)}">复制</button></div>
       <div class="meta">核销时间：<b>${esc(r.verifyTime||"—")}</b></div>
       <div class="meta">核销门店：<b>${esc(r.verifyStore||"—")}</b></div>
-      <div class="meta">购买门店：<b>${esc(r.buyStore||"—")}</b></div>
       <div class="meta">有效期至：<b>${esc(r.expire||"—")}</b></div>
     </div>`).join("");
   box.innerHTML=html;
